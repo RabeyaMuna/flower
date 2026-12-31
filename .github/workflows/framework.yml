@@ -60,6 +60,18 @@ jobs:
         p.write_text(s)
         PY
 
+    - name: Pin numpy and click to the code's date
+      # framework/pyproject.toml allows any numpy 2.x and there is no lock file, so poetry installs today's
+      # numpy, whose newer type annotations make mypy fail on this code. Use the numpy release of the code's
+      # date (2025-05-08: numpy 2.2.5).
+      # click is unconstrained here as well; today's click annotates prompt() as returning str, which makes
+      # mypy flag cli/utils.py's cast(str, ...) as redundant. Use click 8.1.8, the release of that date.
+      if: ${{ needs.changes.outputs.framework == 'true' }}
+      run: |
+        sed -i 's/^numpy = ">=1.26.0,<3.0.0"$/numpy = "==2.2.5"\nclick = "==8.1.8"/' framework/pyproject.toml
+        grep -q '^numpy = "==2.2.5"' framework/pyproject.toml
+        grep -q '^click = "==8.1.8"' framework/pyproject.toml
+
     - name: Install dependencies (mandatory only)
       if: ${{ needs.changes.outputs.framework == 'true' }}
       run: |
