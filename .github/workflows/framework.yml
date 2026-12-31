@@ -15,11 +15,13 @@ jobs:
     outputs:
       framework: ${{ steps.filter.outputs.framework }}
     steps:
-    - uses: actions/checkout@v4.2.0
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
 
     - name: Filter changed paths
       id: filter
-      uses: dorny/paths-filter@v4
+      uses: dorny/paths-filter@v3
       with:
         filters: |
           framework:
@@ -37,7 +39,7 @@ jobs:
     name: Python ${{ matrix.python }}
 
     steps:
-    - uses: actions/checkout@v4.2.0
+    - uses: actions/checkout@v4
       with:
         fetch-depth: 0
 
@@ -58,16 +60,20 @@ jobs:
         p.write_text(s)
         PY
 
+    - name: Pin numpy to the code's date
+      # framework/pyproject.toml allows any numpy 2.x and there is no lock file, so poetry installs today's
+      # numpy, whose newer type annotations make mypy fail on this code. Use the numpy release of the code's
+      # date (2025-07-22: numpy 2.3.1).
+      if: ${{ needs.changes.outputs.framework == 'true' }}
+      run: |
+        sed -i 's/^numpy = ">=1.26.0,<3.0.0"$/numpy = "==2.3.1"/' framework/pyproject.toml
+        grep -q '^numpy = "==2.3.1"' framework/pyproject.toml
+
     - name: Install dependencies (mandatory only)
       if: ${{ needs.changes.outputs.framework == 'true' }}
       run: |
         cd framework
         python -m poetry install --all-extras
-        
-    - name: Install taplo for TOML formatting checks
-      if: ${{ needs.changes.outputs.framework == 'true' }}
-      run: |
-        cargo install taplo-cli --version 0.9.3
 
     - name: Check if protos need recompilation
       if: ${{ needs.changes.outputs.framework == 'true' }}
